@@ -37,6 +37,10 @@ INSTRUMENT_FIELDS = [
     "filters",  # anidado: se aplana en transform
 ]
 
+ARGENTINADATOS_MEP_URL = (
+    "https://api.argentinadatos.com/v1/cotizaciones/dolares/bolsa/{year}/{month:02d}/{day:02d}"
+)
+
 def extract_klines(
     symbol: str, start: datetime, end: datetime, interval: str = "1h"
 ) -> pd.DataFrame:
@@ -88,3 +92,15 @@ def extract_exchange_info(snapshot_date: date) -> pd.DataFrame:
     df = pd.DataFrame(symbols)[INSTRUMENT_FIELDS]  # quedarnos solo con los campos elegidos
     df.insert(0, "snapshot_date", snapshot_date)
     return df
+
+
+def extract_mep(fecha: date) -> pd.DataFrame:
+    """Trae la cotización del dólar MEP (casa "bolsa") de un día.
+
+    Si la API no tiene el dato (por ejemplo, una fecha futura), responde 404
+    y la función lanza un error.
+    """
+    url = ARGENTINADATOS_MEP_URL.format(year=fecha.year, month=fecha.month, day=fecha.day)
+    response = requests.get(url, timeout=30)
+    response.raise_for_status()
+    return pd.DataFrame([response.json()])  # un diccionario = una fila
