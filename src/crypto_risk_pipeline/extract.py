@@ -1,6 +1,6 @@
 """Extracción de datos crudos desde las APIs (Binance y ArgentinaDatos)."""
 
-from datetime import datetime
+from datetime import date, datetime
 
 import pandas as pd
 import requests
@@ -24,6 +24,18 @@ KLINE_COLUMNS = [
     "ignore",                  # 11: sin uso según la documentación
 ]
 
+BINANCE_EXCHANGE_INFO_URL = "https://api.binance.com/api/v3/exchangeInfo"
+
+# Campos de la ficha que guardamos (el resto son flags técnicos de trading)
+INSTRUMENT_FIELDS = [
+    "symbol",
+    "status",
+    "baseAsset",
+    "quoteAsset",
+    "isSpotTradingAllowed",
+    "isMarginTradingAllowed",
+    "filters",  # anidado: se aplana en transform
+]
 
 def extract_klines(
     symbol: str, start: datetime, end: datetime, interval: str = "1h"
@@ -60,4 +72,19 @@ def extract_klines(
     # 3. Armar la tabla
     df = pd.DataFrame(rows, columns=KLINE_COLUMNS).drop(columns="ignore")
     df.insert(0, "symbol", symbol)
+    return df
+
+def extract_exchange_info(snapshot_date: date) -> pd.DataFrame:
+    """Trae la ficha actual de todos los símbolos de Binance.
+
+    La API solo devuelve el estado de hoy (no tiene historia):
+    `snapshot_date` indica de qué día es la foto.
+    Devuelve `filters` crudo, sin aplanar.
+    """
+    response = requests.get(BINANCE_EXCHANGE_INFO_URL, timeout=60)
+    response.raise_for_status()
+    symbols = response.json()["symbols"]  # entrar a la clave donde están las fichas
+
+    df = pd.DataFrame(symbols)[INSTRUMENT_FIELDS]  # quedarnos solo con los campos elegidos
+    df.insert(0, "snapshot_date", snapshot_date)
     return df
