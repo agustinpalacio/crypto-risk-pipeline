@@ -1,9 +1,7 @@
 """Extracción desde la API de Binance: velas (klines) y ficha de instrumentos (exchangeInfo)."""
 
 import logging
-from datetime import date, datetime
-
-import pandas as pd
+from datetime import datetime
 
 from crypto_risk_pipeline.extract.http_client import get_json
 
@@ -12,43 +10,17 @@ logger = logging.getLogger(__name__)
 BINANCE_KLINES_URL = "https://api.binance.com/api/v3/klines"
 MAX_LIMIT = 1000  # máximo de velas que devuelve Binance por llamada
 
-# Orden de los campos según la documentación de Binance (endpoint klines)
-KLINE_COLUMNS = [
-    "open_time",               # 0: hora de apertura (ms)
-    "open",                    # 1: precio de apertura
-    "high",                    # 2: precio máximo
-    "low",                     # 3: precio mínimo
-    "close",                   # 4: precio de cierre
-    "volume",                  # 5: volumen en la moneda base (BTC)
-    "close_time",              # 6: hora de cierre (ms)
-    "quote_volume",            # 7: volumen en la moneda cotizada (USDT)
-    "trades",                  # 8: cantidad de operaciones
-    "taker_buy_base_volume",   # 9: volumen comprado agresivamente (BTC)
-    "taker_buy_quote_volume",  # 10: lo mismo, en USDT
-    "ignore",                  # 11: sin uso según la documentación
-]
-
 BINANCE_EXCHANGE_INFO_URL = "https://api.binance.com/api/v3/exchangeInfo"
-
-# Campos de la ficha que guardamos (el resto son flags técnicos de trading)
-INSTRUMENT_FIELDS = [
-    "symbol",
-    "status",
-    "baseAsset",
-    "quoteAsset",
-    "isSpotTradingAllowed",
-    "isMarginTradingAllowed",
-    "filters",  # anidado: se aplana en transform
-]
 
 
 def extract_klines(
     symbol: str, start: datetime, end: datetime, interval: str = "1h"
-) -> pd.DataFrame:
+) -> list[list]:
     """Trae las velas de `symbol` entre `start` (incluido) y `end` (excluido).
 
     `start` y `end` tienen que venir con zona horaria UTC.
-    Pagina de a MAX_LIMIT velas. Devuelve los datos crudos, sin convertir tipos.
+    Pagina de a MAX_LIMIT velas. Devuelve la respuesta de la API tal cual:
+    una lista de velas, donde cada vela es una lista de 12 valores sin nombre.
     """
     logger.info("Extrayendo velas de %s entre %s y %s", symbol, start, end)
 
@@ -82,25 +54,16 @@ def extract_klines(
     if not rows:
         logger.warning("%s no devolvió velas entre %s y %s", symbol, start, end)
 
-    # 3. Armar la tabla
-    df = pd.DataFrame(rows, columns=KLINE_COLUMNS).drop(columns="ignore")
-    df.insert(0, "symbol", symbol)
-    logger.info("%s: %d velas en %d llamadas", symbol, len(df), calls)
-    return df
+    logger.info("%s: %d velas en %d llamadas", symbol, len(rows), calls)
+    return rows
 
 
-def extract_exchange_info(snapshot_date: date) -> pd.DataFrame:
+def extract_exchange_info() -> dict:
     """Trae la ficha actual de todos los símbolos de Binance.
 
-    La API solo devuelve el estado de hoy (no tiene historia):
-    `snapshot_date` indica de qué día es la foto.
-    Devuelve `filters` crudo, sin aplanar.
+    La API solo devuelve el estado de hoy (no tiene historia).
+    Devuelve la respuesta de la API tal cual, como un diccionario:
+    las fichas están en la clave "symbols".
     """
-    logger.info("Extrayendo la ficha de instrumentos (foto del %s)", snapshot_date)
-    data = get_json(BINANCE_EXCHANGE_INFO_URL, "la ficha de instrumentos", timeout=60)
-    symbols = data["symbols"]  # entrar a la clave donde están las fichas
-
-    df = pd.DataFrame(symbols)[INSTRUMENT_FIELDS]  # quedarnos solo con los campos elegidos
-    df.insert(0, "snapshot_date", snapshot_date)
-    logger.info("Ficha de instrumentos: %d símbolos", len(df))
-    return df
+    logger.info("Extrayendo la ficha de instrumentos")
+    return get_json(BINANCE_EXCHANGE_INFO_URL, "la ficha de instrumentos", timeout=60)
