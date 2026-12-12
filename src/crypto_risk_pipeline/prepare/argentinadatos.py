@@ -5,7 +5,7 @@ from datetime import date
 import pandas as pd
 import pyarrow as pa
 
-from crypto_risk_pipeline.transform.schema import aplicar_esquema
+from crypto_risk_pipeline.prepare.schema import aplicar_esquema
 
 # Campos que trae la API, con el tipo con el que vienen
 MEP_CAMPOS = {
@@ -22,7 +22,7 @@ MEP_ESQUEMA = {
 }
 
 
-def transform_mep(respuesta: dict, fecha_proceso: date) -> pd.DataFrame:
+def prepare_mep(respuesta: dict, fecha_proceso: date) -> pd.DataFrame:
     """Arma la tabla del MEP lista para raw: una fila, con tipos fijos.
 
     No cambia ningún valor. Control de esquema estricto: si la respuesta no

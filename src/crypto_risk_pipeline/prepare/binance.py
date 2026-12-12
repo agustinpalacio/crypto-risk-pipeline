@@ -7,7 +7,7 @@ from datetime import date
 import pandas as pd
 import pyarrow as pa
 
-from crypto_risk_pipeline.transform.schema import aplicar_esquema
+from crypto_risk_pipeline.prepare.schema import aplicar_esquema
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +55,7 @@ EXCHANGE_INFO_ESQUEMA = {
 }
 
 
-def transform_klines(
+def prepare_klines(
     velas: list[list], symbol: str, interval: str, fecha_proceso: date
 ) -> pd.DataFrame:
     """Arma la tabla de velas de un par lista para raw, con tipos fijos.
@@ -79,7 +79,7 @@ def transform_klines(
     return aplicar_esquema(df, KLINES_ESQUEMA)
 
 
-def transform_exchange_info(respuesta: dict, fecha_proceso: date) -> pd.DataFrame:
+def prepare_exchange_info(respuesta: dict, fecha_proceso: date) -> pd.DataFrame:
     """Arma la tabla de la ficha de instrumentos lista para raw: una fila por símbolo.
 
     Cada ficha se guarda entera como texto JSON, para que la carga no se rompa

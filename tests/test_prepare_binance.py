@@ -5,7 +5,7 @@ from datetime import date
 
 import pytest
 
-from crypto_risk_pipeline.transform.binance import transform_exchange_info, transform_klines
+from crypto_risk_pipeline.prepare.binance import prepare_exchange_info, prepare_klines
 
 FECHA_PROCESO = date(2026, 12, 9)
 
@@ -16,8 +16,8 @@ VELA = [
 ]
 
 
-def test_transform_klines_pone_nombres_y_contexto_sin_cambiar_valores():
-    df = transform_klines([VELA], "BTCUSDT", "1h", FECHA_PROCESO)
+def test_prepare_klines_pone_nombres_y_contexto_sin_cambiar_valores():
+    df = prepare_klines([VELA], "BTCUSDT", "1h", FECHA_PROCESO)
 
     assert len(df) == 1
     fila = df.iloc[0]
@@ -29,23 +29,23 @@ def test_transform_klines_pone_nombres_y_contexto_sin_cambiar_valores():
     assert fila["_fecha_proceso"] == FECHA_PROCESO
 
 
-def test_transform_klines_sin_velas_devuelve_tabla_vacia_con_el_mismo_esquema():
-    df_vacia = transform_klines([], "BTCUSDT", "1h", FECHA_PROCESO)
-    df_llena = transform_klines([VELA], "BTCUSDT", "1h", FECHA_PROCESO)
+def test_prepare_klines_sin_velas_devuelve_tabla_vacia_con_el_mismo_esquema():
+    df_vacia = prepare_klines([], "BTCUSDT", "1h", FECHA_PROCESO)
+    df_llena = prepare_klines([VELA], "BTCUSDT", "1h", FECHA_PROCESO)
 
     assert len(df_vacia) == 0
     assert list(df_vacia.columns) == list(df_llena.columns)
     assert df_vacia.dtypes.equals(df_llena.dtypes)
 
 
-def test_transform_klines_falla_si_una_vela_no_tiene_12_valores():
+def test_prepare_klines_falla_si_una_vela_no_tiene_12_valores():
     vela_incompleta = VELA[:11]
 
     with pytest.raises(ValueError, match="tiene 11 valores"):
-        transform_klines([vela_incompleta], "BTCUSDT", "1h", FECHA_PROCESO)
+        prepare_klines([vela_incompleta], "BTCUSDT", "1h", FECHA_PROCESO)
 
 
-def test_transform_exchange_info_guarda_la_ficha_entera_como_json():
+def test_prepare_exchange_info_guarda_la_ficha_entera_como_json():
     ficha = {
         "symbol": "ETHBTC",
         "status": "TRADING",
@@ -53,15 +53,15 @@ def test_transform_exchange_info_guarda_la_ficha_entera_como_json():
     }
     respuesta = {"timezone": "UTC", "symbols": [ficha]}
 
-    df = transform_exchange_info(respuesta, FECHA_PROCESO)
+    df = prepare_exchange_info(respuesta, FECHA_PROCESO)
 
     assert len(df) == 1
     assert df.iloc[0]["symbol"] == "ETHBTC"
     assert json.loads(df.iloc[0]["ficha_json"]) == ficha  # al leerla de vuelta, es idéntica
 
 
-def test_transform_exchange_info_falla_si_una_ficha_no_tiene_symbol():
+def test_prepare_exchange_info_falla_si_una_ficha_no_tiene_symbol():
     respuesta = {"symbols": [{"status": "TRADING"}]}
 
     with pytest.raises(ValueError, match="no tiene \"symbol\""):
-        transform_exchange_info(respuesta, FECHA_PROCESO)
+        prepare_exchange_info(respuesta, FECHA_PROCESO)

@@ -1,4 +1,4 @@
-"""Tipos fijos por columna, compartidos por todas las transformaciones."""
+"""Tipos fijos por columna, compartidos por todas las preparaciones."""
 
 import pandas as pd
 import pyarrow as pa
