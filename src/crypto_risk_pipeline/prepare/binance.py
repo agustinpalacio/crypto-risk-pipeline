@@ -1,6 +1,5 @@
 """Preparación para raw de los datos de Binance: velas (klines) y ficha de instrumentos."""
 
-import json
 import logging
 from datetime import date
 
@@ -47,10 +46,32 @@ KLINES_ESQUEMA = {
     "_fecha_proceso": pa.date32(),
 }
 
-# Columnas de raw.binance_exchange_info: la ficha entera va como JSON
-EXCHANGE_INFO_ESQUEMA = {
+# Campos simples de cada ficha que se cargan, con el nombre y el tipo con que vienen.
+# Son obligatorios: si falta uno, la preparación frena (respuesta.json protege el dato).
+FICHA_CAMPOS = {
     "symbol": pa.string(),
-    "ficha_json": pa.string(),
+    "status": pa.string(),
+    "baseAsset": pa.string(),
+    "quoteAsset": pa.string(),
+    "isSpotTradingAllowed": pa.bool_(),
+    "isMarginTradingAllowed": pa.bool_(),
+}
+
+# Valores que salen de la lista `filters`: en qué tipo de filtro buscar cada uno
+# (el primero que aparezca). Si un símbolo no tiene ese filtro, queda vacío (null).
+FICHA_FILTROS = {
+    "tickSize": ["PRICE_FILTER"],
+    "stepSize": ["LOT_SIZE"],
+    "minNotional": ["NOTIONAL", "MIN_NOTIONAL"],
+}
+
+# Columnas de raw.binance_exchange_info
+EXCHANGE_INFO_ESQUEMA = {
+    **FICHA_CAMPOS,
+    "tickSize": pa.string(),     # texto, como viene
+    "stepSize": pa.string(),
+    "minNotional": pa.string(),
+    "serverTime": pa.int64(),    # hora del servidor de Binance al responder (ms): cuándo se sacó la foto
     "_fecha_proceso": pa.date32(),
 }
 
@@ -79,24 +100,44 @@ def prepare_klines(
     return aplicar_esquema(df, KLINES_ESQUEMA)
 
 
+def _buscar_en_filtros(filtros: list[dict], tipos: list[str], clave: str) -> str | None:
+    """Devuelve `clave` del primer filtro cuyo filterType esté en `tipos`, o None si no hay."""
+    for tipo in tipos:
+        for filtro in filtros:
+            if filtro.get("filterType") == tipo:
+                return filtro.get(clave)
+    return None
+
+
 def prepare_exchange_info(respuesta: dict, fecha_proceso: date) -> pd.DataFrame:
     """Arma la tabla de la ficha de instrumentos lista para raw: una fila por símbolo.
 
-    Cada ficha se guarda entera como texto JSON, para que la carga no se rompa
-    si Binance agrega o cambia campos (la API no guarda historia).
-    Control de esquema flexible: solo exige la clave "symbols" y que cada
-    ficha tenga "symbol".
+    Toma los campos simples de FICHA_CAMPOS y los valores de `filters` de
+    FICHA_FILTROS, con los nombres de la API y sin cambiar ningún valor.
+    El resto de la ficha no se carga: queda en respuesta.json.
+    Frena si la respuesta no tiene "serverTime" o "symbols", o si a una ficha
+    le falta un campo obligatorio. Un filtro faltante queda vacío (null).
     """
-    if "symbols" not in respuesta:
-        raise ValueError('La respuesta de exchangeInfo no tiene la clave "symbols".')
+    for clave in ("serverTime", "symbols"):
+        if clave not in respuesta:
+            raise ValueError(f'La respuesta de exchangeInfo no tiene la clave "{clave}".')
 
     filas = []
     for posicion, ficha in enumerate(respuesta["symbols"]):
-        if "symbol" not in ficha:
-            raise ValueError(f'La ficha {posicion} de exchangeInfo no tiene "symbol".')
-        filas.append({"symbol": ficha["symbol"], "ficha_json": json.dumps(ficha)})
+        faltan = [campo for campo in FICHA_CAMPOS if campo not in ficha]
+        if faltan:
+            raise ValueError(
+                f"A la ficha {posicion} ({ficha.get('symbol', 'sin symbol')}) le faltan: {faltan}."
+            )
 
-    df = pd.DataFrame(filas, columns=["symbol", "ficha_json"])
+        fila = {campo: ficha[campo] for campo in FICHA_CAMPOS}
+        filtros = ficha.get("filters", [])
+        for columna, tipos in FICHA_FILTROS.items():
+            fila[columna] = _buscar_en_filtros(filtros, tipos, columna)
+        filas.append(fila)
+
+    df = pd.DataFrame(filas, columns=[*FICHA_CAMPOS, *FICHA_FILTROS])
+    df["serverTime"] = respuesta["serverTime"]
     df["_fecha_proceso"] = fecha_proceso
     logger.info("Ficha de instrumentos: %d símbolos", len(df))
     return aplicar_esquema(df, EXCHANGE_INFO_ESQUEMA)
