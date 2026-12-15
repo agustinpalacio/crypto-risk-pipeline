@@ -53,9 +53,9 @@ def test_sql_crear_tabla_pone_el_esquema_entre_comillas(fuente):
 
 
 @pytest.mark.parametrize("fuente", FUENTES)
-def test_la_tabla_raw_tiene_las_columnas_del_parquet_mas_cargado_en(fuente):
+def test_la_tabla_raw_tiene_las_columnas_del_parquet_mas_las_que_completa_redshift(fuente):
     columnas_parquet = {columna.lower() for columna in FUENTES[fuente]}
 
     columnas_tabla = columnas_del_create(sql_crear_tabla(ESQUEMA, fuente))
 
-    assert columnas_tabla == columnas_parquet | {"_cargado_en"}
+    assert columnas_tabla == columnas_parquet | {"_raw_id", "_cargado_en"}

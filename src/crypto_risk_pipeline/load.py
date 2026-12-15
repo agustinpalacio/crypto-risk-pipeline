@@ -58,7 +58,7 @@ def sql_crear_tabla(esquema: str, fuente: str) -> str:
 def sql_insertar(esquema: str, fuente: str, columnas: list[str], cantidad_filas: int) -> str:
     """Devuelve un INSERT de varias filas, con un %s por cada valor.
 
-    Nombra las columnas: así Redshift completa _cargado_en solo. Los nombres van
+    Nombra las columnas: así Redshift completa solo _raw_id y _cargado_en. Los nombres van
     en minúsculas y entre comillas, igual que como los guardó Redshift.
     """
     nombres = ", ".join(f'"{columna.lower()}"' for columna in columnas)
