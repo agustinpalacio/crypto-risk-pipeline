@@ -16,6 +16,17 @@ models:
               arguments:
                 to: ref('dim_fecha')
                 field: fecha_id
+      - name: instrumento_id
+        description: Versión de la moneda que valía ese día, para unir con dim_instrumento. Vacío antes de la primera foto de la ficha (11/12/2026).
+        data_tests:
+          - relationships:  # cada versión tiene que existir en dim_instrumento
+              arguments:
+                to: ref('dim_instrumento')
+                field: instrumento_id
+          - not_null:  # desde la primera foto, cada día tiene que tener su versión
+              config:
+                where: "fecha >= '2026-12-11'"
+                severity: warn
       - name: symbol
         description: Par de monedas, por ejemplo BTCUSDT.
       - name: fecha
@@ -61,6 +72,13 @@ models:
               arguments:
                 to: ref('dim_fecha')
                 field: fecha_id
+      - name: instrumento_id
+        description: Versión de la moneda que valía ese día, para unir con dim_instrumento. Vacío antes de la primera foto de la ficha (11/12/2026).
+        data_tests:
+          - relationships:  # cada versión tiene que existir en dim_instrumento
+              arguments:
+                to: ref('dim_instrumento')
+                field: instrumento_id
       - name: symbol
         description: Par de monedas, por ejemplo BTCUSDT.
       - name: fecha
@@ -90,6 +108,13 @@ models:
               arguments:
                 to: ref('dim_fecha')
                 field: fecha_id
+      - name: instrumento_id
+        description: Versión de la moneda que valía ese día, para unir con dim_instrumento. Vacío antes de la primera foto de la ficha (11/12/2026).
+        data_tests:
+          - relationships:  # cada versión tiene que existir en dim_instrumento
+              arguments:
+                to: ref('dim_instrumento')
+                field: instrumento_id
       - name: symbol
         description: Par de monedas, por ejemplo BTCUSDT.
       - name: fecha
@@ -143,3 +168,41 @@ models:
         description: Nombre del día de la semana.
       - name: es_fin_de_semana
         description: Si es sábado o domingo. Esos días el dólar MEP es una copia del último valor.
+
+  - name: dim_instrumento
+    description: Datos de cada símbolo con el historial de sus cambios (SCD2). Una fila es una versión de un símbolo.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:  # un símbolo no puede tener dos versiones actuales
+          arguments:
+            combination_of_columns: [symbol, valido_hasta]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "valido_desde < valido_hasta"
+    columns:
+      - name: instrumento_id
+        description: Id de la versión, calculado con el símbolo y el día desde el que vale.
+        data_tests:
+          - unique
+          - not_null
+      - name: symbol
+        description: Par de monedas, por ejemplo BTCUSDT. Se repite si tiene más de una versión.
+        data_tests:
+          - not_null
+      - name: moneda_base
+        description: Lo que se compra (BTC en BTCUSDT).
+      - name: moneda_cotizada
+        description: Con lo que se paga (USDT en BTCUSDT).
+      - name: estado
+        description: TRADING si se puede operar, BREAK si está frenado.
+      - name: paso_precio
+        description: De a cuánto se mueve el precio.
+      - name: paso_cantidad
+        description: De a cuánto puede variar la cantidad.
+      - name: monto_minimo
+        description: Compra mínima, en la moneda cotizada.
+      - name: valido_desde
+        description: Primer día en el que vale esta versión.
+      - name: valido_hasta
+        description: Día en el que dejó de valer (ese día ya vale la siguiente). 9999-12-31 si es la actual.
+      - name: es_actual
+        description: Si es la versión que vale hoy.

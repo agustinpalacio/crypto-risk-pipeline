@@ -14,6 +14,7 @@ with precios as (
 select
     precios.precio_diario_id,
     cast(to_char(precios.fecha, 'YYYYMMDD') as integer) as fecha_id,
+    instrumento.instrumento_id,
     precios.symbol,
     precios.fecha,
     precios.precio_apertura,
@@ -32,3 +33,8 @@ select
 from precios
 left join {{ ref('stg_argentinadatos__mep') }} as mep
     on precios.fecha = mep.fecha
+-- La versión de la moneda que valía ese día. Antes de la primera foto de la ficha no hay: queda vacío
+left join {{ ref('dim_instrumento') }} as instrumento
+    on precios.symbol = instrumento.symbol
+    and precios.fecha >= instrumento.valido_desde
+    and precios.fecha < instrumento.valido_hasta

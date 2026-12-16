@@ -1,0 +1,18 @@
+# Historial de cambios de cada símbolo (SCD2). Una fila es una versión de un símbolo.
+# Es la única tabla de dbt que no se puede rehacer sola: no hay que borrarla.
+snapshots:
+  - name: snap_instrumentos
+    description: Historial de cambios de cada símbolo. Cada vez que cambia algo, cierra la versión anterior y agrega una nueva.
+    relation: ref('int_instrumentos_ultima_foto')
+    config:
+      unique_key: symbol          # qué identifica a cada símbolo
+      strategy: check             # compara columnas para saber si algo cambió
+      check_cols:                 # las columnas que vigila
+        - estado
+        - paso_precio
+        - paso_cantidad
+        - monto_minimo
+      updated_at: fecha_proceso   # la fecha del cambio es el día de la foto, no el momento en que corre dbt
+      # Las versiones actuales llevan 9999-12-31 en vez de quedar vacías. Además fija el tipo:
+      # con la columna toda vacía, Redshift la crea como texto de 1 carácter y la corrida siguiente falla.
+      dbt_valid_to_current: "cast('9999-12-31' as date)"
