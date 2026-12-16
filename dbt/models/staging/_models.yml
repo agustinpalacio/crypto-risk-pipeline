@@ -1,0 +1,126 @@
+# Qué es cada modelo de stg y qué se controla en cada columna.
+models:
+  - name: stg_argentinadatos__mep
+    description: Dólar MEP, limpio. Una fila es un día.
+    data_tests:
+      - dbt_utils.expression_is_true:  # la API devolvió el día que se le pidió
+          arguments:
+            expression: fecha = fecha_proceso
+    columns:
+      - name: mep_id
+        description: Id de la fila, calculado con la fecha.
+        data_tests:
+          - unique
+          - not_null
+      - name: fecha
+        description: Día de la cotización.
+        data_tests:
+          - not_null
+      - name: mep_compra
+        description: Pesos que se reciben al vender 1 dólar.
+        data_tests:
+          - not_null
+      - name: mep_venta
+        description: Pesos que se pagan al comprar 1 dólar.
+        data_tests:
+          - not_null
+      - name: fecha_proceso
+        description: Día de la corrida que cargó la fila.
+        data_tests:
+          - not_null
+
+  - name: stg_binance__klines
+    description: Velas de Binance, limpias. Una fila es un par en una hora.
+    data_tests:
+      - dbt_utils.expression_is_true:  # la vela es del día que se pidió
+          arguments:
+            expression: cast(hora_apertura as date) = fecha_proceso
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: precio_minimo > 0 and precio_maximo >= precio_minimo
+    columns:
+      - name: vela_id
+        description: Id de la fila, calculado con el par, el intervalo y la hora.
+        data_tests:
+          - unique
+          - not_null
+      - name: symbol
+        description: Par de monedas, por ejemplo BTCUSDT.
+        data_tests:
+          - not_null
+      - name: intervalo
+        description: Duración de la vela.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["1h"]
+      - name: hora_apertura
+        description: Cuándo empieza la vela, en UTC.
+        data_tests:
+          - not_null
+      - name: precio_apertura
+        description: Primer precio de la hora, en USDT.
+      - name: precio_maximo
+        description: Precio más alto de la hora, en USDT.
+      - name: precio_minimo
+        description: Precio más bajo de la hora, en USDT.
+      - name: precio_cierre
+        description: Último precio de la hora, en USDT.
+        data_tests:
+          - not_null
+      - name: volumen_base
+        description: Cantidad operada, en la moneda base (BTC en BTCUSDT).
+      - name: volumen_usdt
+        description: Monto operado, en USDT.
+      - name: cantidad_operaciones
+        description: Cuántas operaciones hubo en la hora.
+      - name: fecha_proceso
+        description: Día de la corrida que cargó la fila.
+
+  - name: stg_binance__exchange_info
+    description: Ficha de instrumentos de Binance, limpia. Una fila es un símbolo en la foto de un día.
+    columns:
+      - name: ficha_id
+        description: Id de la fila, calculado con el símbolo y el día.
+        data_tests:
+          - unique
+          - not_null
+      - name: symbol
+        description: Par de monedas, por ejemplo BTCUSDT.
+        data_tests:
+          - not_null
+      - name: moneda_base
+        description: Lo que se compra (BTC en BTCUSDT).
+      - name: moneda_cotizada
+        description: Con lo que se paga (USDT en BTCUSDT).
+      - name: estado
+        description: TRADING si se puede operar, BREAK si está frenado.
+        data_tests:
+          - not_null
+          - accepted_values:  # un estado nuevo no es un error nuestro: avisa, pero no frena
+              arguments:
+                values: ["TRADING", "BREAK"]
+              config:
+                severity: warn
+      - name: paso_precio
+        description: De a cuánto se mueve el precio.
+        data_tests:
+          - not_null:  # a un símbolo le puede faltar un filtro: avisa, pero no frena
+              config:
+                severity: warn
+      - name: paso_cantidad
+        description: De a cuánto puede variar la cantidad.
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: monto_minimo
+        description: Compra mínima, en la moneda cotizada.
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: hora_foto
+        description: Cuándo respondió Binance, en UTC.
+      - name: fecha_proceso
+        description: Día de la corrida que cargó la fila.
