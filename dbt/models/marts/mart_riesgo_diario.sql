@@ -22,6 +22,7 @@ retornos as (
     select
         precios.symbol,
         precios.fecha_id,
+        precios.instrumento_id,
         precios.fecha,
         precios.precio_cierre,
         precios.precio_cierre_ars,
@@ -74,6 +75,7 @@ metricas as (
 select
     {{ dbt_utils.generate_surrogate_key(['symbol', 'fecha']) }} as riesgo_diario_id,
     fecha_id,
+    instrumento_id,
     symbol,
     fecha,
     precio_cierre,

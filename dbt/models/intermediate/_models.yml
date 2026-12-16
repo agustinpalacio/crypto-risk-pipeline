@@ -37,3 +37,26 @@ models:
                 expression: ">= 24"
               config:
                 severity: warn
+
+  - name: int_instrumentos_ultima_foto
+    description: La ficha más nueva de Binance, lo que compara el snapshot. Una fila es un símbolo.
+    columns:
+      - name: symbol
+        description: Par de monedas, por ejemplo BTCUSDT.
+        data_tests:
+          - unique  # el snapshot necesita una sola fila por símbolo
+          - not_null
+      - name: moneda_base
+        description: Lo que se compra (BTC en BTCUSDT).
+      - name: moneda_cotizada
+        description: Con lo que se paga (USDT en BTCUSDT).
+      - name: estado
+        description: TRADING si se puede operar, BREAK si está frenado.
+      - name: paso_precio
+        description: De a cuánto se mueve el precio.
+      - name: paso_cantidad
+        description: De a cuánto puede variar la cantidad.
+      - name: monto_minimo
+        description: Compra mínima, en la moneda cotizada.
+      - name: fecha_proceso
+        description: Día de la foto.
