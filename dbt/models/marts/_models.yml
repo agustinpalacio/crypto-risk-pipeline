@@ -1,0 +1,145 @@
+# Qué es cada modelo de marts y qué se controla en cada columna.
+models:
+  - name: fct_precio_diario
+    description: Precio por día en dólares y en pesos, y retorno. Una fila es un par en un día (UTC).
+    columns:
+      - name: precio_diario_id
+        description: Id de la fila, calculado con el par y el día.
+        data_tests:
+          - unique
+          - not_null
+      - name: fecha_id
+        description: El día como número (AAAAMMDD), para unir con dim_fecha.
+        data_tests:
+          - not_null
+          - relationships:  # cada día tiene que existir en dim_fecha
+              arguments:
+                to: ref('dim_fecha')
+                field: fecha_id
+      - name: symbol
+        description: Par de monedas, por ejemplo BTCUSDT.
+      - name: fecha
+        description: Día, en UTC.
+      - name: precio_apertura
+        description: Precio al empezar el día, en USDT.
+      - name: precio_maximo
+        description: Precio más alto del día, en USDT.
+      - name: precio_minimo
+        description: Precio más bajo del día, en USDT.
+      - name: precio_cierre
+        description: Precio al terminar el día, en USDT.
+        data_tests:
+          - not_null
+      - name: volumen_usdt
+        description: Monto operado en el día, en USDT.
+      - name: cantidad_velas
+        description: Cuántas velas se resumieron. Un día completo tiene 24.
+      - name: retorno_diario
+        description: Cambio del cierre contra el día anterior, como decimal (-0.03 es -3%). Vacío si falta el día anterior.
+      - name: dolar_mep
+        description: Dólar MEP de compra del día, en pesos.
+        data_tests:
+          - not_null:  # si falta el MEP, avisa y sigue: el riesgo en dólares se puede calcular igual
+              config:
+                severity: warn
+      - name: precio_cierre_ars
+        description: Precio de cierre en pesos, precio_cierre por dolar_mep (toma 1 USDT como 1 dólar).
+
+  - name: fct_precio_horario
+    description: Precio y retorno por hora. Una fila es un par en una hora (UTC).
+    columns:
+      - name: precio_horario_id
+        description: Id de la fila, calculado con el par y la hora.
+        data_tests:
+          - unique
+          - not_null
+      - name: fecha_id
+        description: El día como número (AAAAMMDD), para unir con dim_fecha.
+        data_tests:
+          - not_null
+          - relationships:  # cada día tiene que existir en dim_fecha
+              arguments:
+                to: ref('dim_fecha')
+                field: fecha_id
+      - name: symbol
+        description: Par de monedas, por ejemplo BTCUSDT.
+      - name: fecha
+        description: Día, en UTC.
+      - name: hora_apertura
+        description: Hora en la que empieza la vela, en UTC.
+      - name: precio_cierre
+        description: Precio al terminar la hora, en USDT.
+        data_tests:
+          - not_null
+      - name: retorno_horario
+        description: Cambio del cierre contra la hora anterior, como decimal. Vacío si falta la hora anterior.
+
+  - name: mart_riesgo_diario
+    description: Métricas de riesgo por día, la tabla de consumo final. Una fila es un par en un día (UTC). El riesgo se mide en dólares.
+    columns:
+      - name: riesgo_diario_id
+        description: Id de la fila, calculado con el par y el día.
+        data_tests:
+          - unique
+          - not_null
+      - name: fecha_id
+        description: El día como número (AAAAMMDD), para unir con dim_fecha.
+        data_tests:
+          - not_null
+          - relationships:  # cada día tiene que existir en dim_fecha
+              arguments:
+                to: ref('dim_fecha')
+                field: fecha_id
+      - name: symbol
+        description: Par de monedas, por ejemplo BTCUSDT.
+      - name: fecha
+        description: Día, en UTC.
+      - name: precio_cierre
+        description: Precio al terminar el día, en USDT.
+      - name: precio_cierre_ars
+        description: Precio al terminar el día, en pesos (dólar MEP de compra).
+      - name: retorno_diario
+        description: Cambio del cierre contra el día anterior, como decimal (-0.03 es -3%).
+      - name: volatilidad_30d
+        description: Cuánto suele moverse el precio por día, desvío estándar de los últimos 30 retornos. Vacío si no hay 30.
+      - name: volatilidad_realizada
+        description: Cuánto se movió dentro del día, raíz de la suma de los retornos por hora al cuadrado. Vacío si no hay 24.
+      - name: var_95
+        description: Pérdida diaria que, según el modelo, solo se supera 1 de cada 20 días (1,65 por volatilidad_30d).
+      - name: supero_var
+        description: Si la pérdida del día fue mayor que el var_95 del día anterior.
+      - name: caida_maximo_30d
+        description: Cuánto está el precio por debajo del cierre más alto de los últimos 30 días, como decimal.
+        data_tests:
+          - dbt_utils.expression_is_true:  # el precio no puede estar por encima de su propio máximo
+              arguments:
+                expression: "<= 0"
+      - name: correlacion_btc_30d
+        description: Si se mueve junto con BTC, según los últimos 30 retornos. Va de -1 (al revés) a 1 (igual).
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "between -1 and 1"
+
+  - name: dim_fecha
+    description: Calendario de 2026 y 2027. Una fila es un día.
+    columns:
+      - name: fecha_id
+        description: El día como número (AAAAMMDD).
+        data_tests:
+          - unique
+          - not_null
+      - name: fecha
+        description: El día.
+      - name: año
+        description: Año.
+      - name: mes
+        description: Número de mes, de 1 a 12.
+      - name: nombre_mes
+        description: Nombre del mes.
+      - name: dia
+        description: Día del mes.
+      - name: nombre_dia
+        description: Nombre del día de la semana.
+      - name: es_fin_de_semana
+        description: Si es sábado o domingo. Esos días el dólar MEP es una copia del último valor.
