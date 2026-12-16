@@ -1,0 +1,39 @@
+# Qué es cada modelo de intermediate y qué se controla en cada columna.
+models:
+  - name: int_precios_diarios
+    description: Precios por día, resumidos desde las velas de cada hora. Una fila es un par en un día (UTC).
+    columns:
+      - name: precio_diario_id
+        description: Id de la fila, calculado con el par y el día.
+        data_tests:
+          - unique
+          - not_null
+      - name: symbol
+        description: Par de monedas, por ejemplo BTCUSDT.
+      - name: fecha
+        description: Día, en UTC.
+      - name: precio_apertura
+        description: Precio de apertura de la primera vela del día, en USDT.
+      - name: precio_maximo
+        description: Precio más alto del día, en USDT.
+      - name: precio_minimo
+        description: Precio más bajo del día, en USDT.
+      - name: precio_cierre
+        description: Precio de cierre de la última vela del día, en USDT.
+      - name: volumen_base
+        description: Cantidad operada en el día, en la moneda base.
+      - name: volumen_usdt
+        description: Monto operado en el día, en USDT.
+      - name: cantidad_operaciones
+        description: Cuántas operaciones hubo en el día.
+      - name: cantidad_velas
+        description: Cuántas velas se resumieron. Un día completo tiene 24.
+        data_tests:
+          - dbt_utils.expression_is_true:  # más de 24: hay velas duplicadas, frena
+              arguments:
+                expression: "<= 24"
+          - dbt_utils.expression_is_true:  # menos de 24: puede ser válido (par nuevo), avisa y sigue
+              arguments:
+                expression: ">= 24"
+              config:
+                severity: warn
