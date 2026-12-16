@@ -1,0 +1,13 @@
+# Cómo conectarse a Redshift. No tiene credenciales: las lee de las variables de entorno (.env).
+crypto_risk:
+  target: dev
+  outputs:
+    dev:
+      type: redshift
+      host: "{{ env_var('REDSHIFT_HOST') }}"
+      port: "{{ env_var('REDSHIFT_PORT') | as_number }}"
+      dbname: "{{ env_var('REDSHIFT_DB') }}"
+      user: "{{ env_var('REDSHIFT_USER') }}"
+      password: "{{ env_var('REDSHIFT_PASSWORD') }}"
+      schema: "{{ env_var('REDSHIFT_SCHEMA') }}"
+      threads: 4  # cuántos modelos construye a la vez

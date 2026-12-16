@@ -20,5 +20,9 @@ data/
 .ruff_cache/
 .mypy_cache/
 
+# dbt (lo que genera al correr)
+target/
+dbt_packages/
+
 # Airflow
 logs/

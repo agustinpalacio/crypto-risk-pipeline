@@ -1,0 +1,4 @@
+# Paquetes de dbt que usa el proyecto. Se bajan con `dbt deps`.
+packages:
+  - package: dbt-labs/dbt_utils  # ids calculados (generate_surrogate_key) y tests extra
+    version: 1.4.2

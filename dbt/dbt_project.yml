@@ -1,0 +1,13 @@
+# Qué es este proyecto y cómo se construyen sus modelos.
+name: crypto_risk
+profile: crypto_risk  # qué conexión usar: la que tiene este nombre en profiles.yml
+
+flags:
+  send_anonymous_usage_stats: false
+
+# No se usa +schema: el usuario de Redshift no puede crear esquemas.
+# Las capas se distinguen por el prefijo del nombre (stg_, int_, fct_, dim_, mart_).
+models:
+  crypto_risk:
+    staging:
+      +materialized: view

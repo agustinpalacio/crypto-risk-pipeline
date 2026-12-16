@@ -1,0 +1,12 @@
+# Las tablas que carga Python. dbt solo las lee: son el punto de partida.
+sources:
+  - name: raw
+    description: Datos crudos, tal como vienen de las APIs. Los carga load.py.
+    schema: "{{ target.schema }}"  # el mismo esquema donde dbt crea los modelos
+    tables:
+      - name: raw_argentinadatos_mep
+        description: Dólar MEP de ArgentinaDatos. Una fila por día.
+      - name: raw_binance_klines
+        description: Velas de Binance. Una fila por par y hora.
+      - name: raw_binance_exchange_info
+        description: Ficha de instrumentos de Binance. Una fila por símbolo y día.

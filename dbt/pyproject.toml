@@ -1,0 +1,14 @@
+# Entorno de dbt, separado del de Python del pipeline: dbt-redshift necesita una
+# versión de redshift-connector anterior a la que usa la carga a raw.
+[project]
+name = "crypto-risk-dbt"
+version = "0.1.0"
+description = "Modelos de dbt del pipeline (stg, intermediate y marts)"
+requires-python = ">=3.12"
+dependencies = [
+    "dbt-core>=1.12.8,<2",
+    "dbt-redshift>=1.11.2,<2",
+]
+
+[tool.uv]
+package = false  # no es un paquete para instalar: solo una lista de dependencias
