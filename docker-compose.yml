@@ -1,0 +1,83 @@
+# Qué contenedores prender para que funcione Airflow, y cómo se conectan.
+# Se prenden todos con: docker compose up -d
+# Los valores con ${...} salen del archivo .env
+
+# Lo que comparten los 4 contenedores de Airflow. Se escribe una vez y cada uno lo copia
+# con "<<: *airflow"
+x-airflow: &airflow
+  image: crypto-risk-pipeline  # la imagen que usan
+  build: .                     # si la imagen no existe, se arma con el Dockerfile de esta carpeta
+  pull_policy: never           # no buscarla en internet: es nuestra y no está publicada
+  env_file: .env               # las credenciales de Redshift
+  environment:
+    # Cómo entrar a Postgres: usuario:clave@contenedor/base
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${POSTGRES_PASSWORD:?falta en el .env}@postgres/airflow
+    # Las tareas corren dentro del contenedor del planificador
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    # Dónde avisan las tareas cómo les fue: en el contenedor de la página web
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://api-server:8080/execution/
+    # Clave con la que los contenedores de Airflow se reconocen entre sí
+    AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:?falta en el .env}
+    # La página web entra directo, sin usuario ni clave: solo se puede abrir desde esta computadora
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
+    # Sin los DAGs de ejemplo que trae Airflow
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+  volumes:
+    - ./dags:/opt/airflow/dags   # el DAG: se edita en esta carpeta y Airflow ve el cambio
+    - ./data:/opt/airflow/data   # los Parquet que genera el pipeline
+    - logs:/opt/airflow/logs     # los mensajes de cada tarea
+
+services:
+  # La base de datos donde Airflow anota qué corrió y cómo salió (no es Redshift)
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta en el .env}
+      POSTGRES_DB: airflow
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:  # cada 5 segundos pregunta si ya está lista para usarse
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 5s
+      retries: 10
+
+  # Preparación inicial: crea las tablas de Airflow en Postgres y se apaga
+  airflow-init:
+    <<: *airflow
+    user: "0:0"  # administrador, para poder darle a Airflow permiso de escritura en data/
+    command: bash -c "chown -R airflow:0 /opt/airflow/data /opt/airflow/logs && airflow db migrate"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # La página web: http://localhost:8080
+  api-server:
+    <<: *airflow
+    command: airflow api-server
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+  # El lector de DAGs: lee la carpeta dags/
+  dag-processor:
+    <<: *airflow
+    command: airflow dag-processor
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+  # El planificador: decide qué toca correr y lo corre
+  scheduler:
+    <<: *airflow
+    command: airflow scheduler
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+# Espacios en disco que maneja Docker: no se borran al apagar los contenedores
+volumes:
+  postgres:
+  logs:
