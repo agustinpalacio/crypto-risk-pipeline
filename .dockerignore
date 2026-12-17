@@ -1,0 +1,21 @@
+# Lo que no entra en la imagen
+
+# Credenciales: se pasan al prender los contenedores, nunca quedan adentro
+**/.env
+
+# Datos y registros
+data/
+**/logs/
+
+# Entornos y archivos que se regeneran (los de Windows no sirven en Linux)
+**/.venv/
+**/__pycache__/
+**/target/
+**/dbt_packages/
+**/.pytest_cache/
+
+# No hacen falta para correr el pipeline
+.git/
+.github/
+docs/
+tests/

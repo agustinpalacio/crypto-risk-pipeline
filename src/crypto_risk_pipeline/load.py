@@ -67,6 +67,18 @@ def sql_insertar(esquema: str, fuente: str, columnas: list[str], cantidad_filas:
     return f'INSERT INTO "{esquema}".{tabla_raw(fuente)} ({nombres}) VALUES {todas_las_filas}'
 
 
+def crear_tabla_raw(fuente: str) -> None:
+    """Crea la tabla raw de la fuente, vacía, si todavía no existe.
+
+    Hace falta en un Redshift nuevo: dbt lee las tres tablas raw, aunque algún día
+    una fuente no traiga datos.
+    """
+    with conectar() as conexion, conexion.cursor() as cursor:
+        cursor.execute(sql_crear_tabla(os.environ["REDSHIFT_SCHEMA"], fuente))
+        conexion.commit()
+    logger.info("%s: tabla lista", tabla_raw(fuente))
+
+
 def cargar_raw(base: Path, fuente: str, fecha_proceso: date) -> int:
     """Carga el Parquet del día a la tabla raw de la fuente y devuelve las filas cargadas.
 

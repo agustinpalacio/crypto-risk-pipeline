@@ -11,3 +11,4 @@ crypto_risk:
       password: "{{ env_var('REDSHIFT_PASSWORD') }}"
       schema: "{{ env_var('REDSHIFT_SCHEMA') }}"
       threads: 4  # cuántos modelos construye a la vez
+      retries: 5  # si se corta la conexión al abrirla, reintenta hasta 5 veces, esperando cada vez más
