@@ -38,7 +38,18 @@ MEP = "argentinadatos_mep"
 FICHA = "binance_exchange_info"
 
 # Las monedas que se piden si no existe la Variable "pares" en Airflow
-PARES_POR_DEFECTO = ["BTCUSDT", "ETHUSDT"]
+PARES_POR_DEFECTO = [
+    "BTCUSDT",
+    "ETHUSDT",
+    "BNBUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "ADAUSDT",
+    "DOGEUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT",
+]
 
 
 @dag(
