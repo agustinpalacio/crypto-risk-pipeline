@@ -83,7 +83,8 @@ def pipeline_diario():
         cargar_raw(LANDING, VELAS, data_interval_start.date())
 
     # --- Dólar MEP: el valor del día ---
-    @task
+    # ArgentinaDatos lo publica después de las 21:00: si todavía no está, reintenta cada hora durante un día
+    @task(retries=24, retry_delay=timedelta(hours=1))
     def pedir_mep(data_interval_start=None):
         dia = data_interval_start.date()
         escribir_parquet(prepare_mep(extract_mep(dia), dia), LANDING, MEP, dia)

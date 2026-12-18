@@ -69,7 +69,7 @@ crear_tablas ───┼─ pedir_mep ─────────────�
 | Extracción incremental | Cada corrida pide solo su día. La fecha sale de `data_interval_start`, nunca de la fecha de hoy. |
 | Idempotencia | La carga borra las filas de ese `_fecha_proceso` y las vuelve a insertar, en una transacción. Antes del commit cuenta las filas: si no coinciden con el Parquet, se deshace todo. |
 | Horario | 00:00 UTC (21:00 en Argentina), con `CronDataIntervalTimetable`: procesa el día que terminó. |
-| Reintentos | 3 por tarea, cada 5 minutos. dbt además reintenta hasta 5 veces si se corta la conexión. |
+| Reintentos | 3 por tarea, cada 5 minutos, y 1 para `dbt_build`; dbt además reintenta hasta 5 veces si se corta la conexión. `pedir_mep` reintenta cada 1 hora durante un día, porque ArgentinaDatos publica el dólar después de las 21:00. |
 
 - **`catchup=True`:** si la máquina estuvo apagada, corre los días que faltaron.
 - **`max_active_runs=1`:** un día por vez y en orden, porque el historial de instrumentos compara cada foto con la anterior.
