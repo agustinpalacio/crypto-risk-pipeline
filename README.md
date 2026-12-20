@@ -2,6 +2,7 @@
 
 Pipeline diario que responde: **¿qué tan riesgosa es cada criptomoneda hoy, y cuánto vale en dólares y en pesos?**
 
+**Video:** [el pipeline funcionando y las decisiones de diseño](https://drive.google.com/file/d/1cG8jOdQriCfKg9XwSArU6inCR7OkYUM8/view)
 
 ## Arquitectura
 
